@@ -95,7 +95,16 @@ bool _is(Token t, String c) => t.kind == TokenKind.code && t.text == c;
     if (scaled != 0) {
       final base = int.parse(scaled.toStringAsExponential(14).split('e')[1]);
       exponent = (base / step).floor() * step;
-      scaled = double.parse('${scaled}e0') / _pow10(exponent);
+      final unscaled = scaled;
+      scaled = unscaled / _pow10(exponent);
+      // Rounding can add a digit: 9.9999 shown as 10.00 must become 1.00.
+      final places = dot < 0
+          ? 0
+          : body.sublist(dot + 1).where(_isPlaceholder).length.clamp(0, 30);
+      if (roundDecimal(scaled, places).integer.length > step) {
+        exponent += step;
+        scaled = unscaled / _pow10(exponent);
+      }
     }
     final sign = exponent < 0 ? '-' : (plus ? '+' : '');
     exponentText = 'E$sign${exponent.abs().toString().padLeft(width, '0')}';
