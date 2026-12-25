@@ -211,7 +211,7 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
         final bytes = await csvBytes(compute, layout.sheet, _book.dateSystem);
         saved = await bridge.save('$name.csv', 'text/csv', bytes);
       } else {
-        final document = layoutPdf(layout, _book.dateSystem);
+        final document = await pdfDocument(compute, layout, _book.dateSystem);
         truncated = document['truncated']! as bool;
         saved = await bridge.save(
           '$name.pdf',

@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sheetviewer_core/sheetviewer_core.dart';
 
 import '../../platform/files.dart';
+import 'grid_layout.dart';
+import 'pdf_layout.dart';
 
 /// Runs heavy work away from the UI. Tests replace it with a direct call.
 typedef Compute = Future<T> Function<T>(FutureOr<T> Function() work);
@@ -96,3 +98,16 @@ Uint8List Function() _csvWriter(Sheet sheet, DateSystem dates) =>
     () => utf8.encode(
       '\uFEFF${exportCsv(sheet, dateSystem: dates, escapeFormulas: true)}',
     );
+
+/// The PDF pages of a sheet. A large one takes long enough to drop frames.
+Future<Map<String, Object?>> pdfDocument(
+  Compute compute,
+  GridLayout layout,
+  DateSystem dates,
+) => compute(_pdfWriter(layout, dates));
+
+Map<String, Object?> Function() _pdfWriter(
+  GridLayout layout,
+  DateSystem dates,
+) =>
+    () => layoutPdf(layout, dates);
