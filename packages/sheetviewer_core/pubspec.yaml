@@ -7,6 +7,10 @@ repository: https://github.com/sanglimsoft-oss/sheetviewer
 environment:
   sdk: ^3.5.0
 
+dependencies:
+  archive: ^4.8.0
+  xml: '>=6.5.0 <8.0.0'
+
 dev_dependencies:
   lints: ^6.0.0
   test: ^1.25.0
