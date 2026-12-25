@@ -109,8 +109,12 @@ void main() {
       tester.getTopLeft(find.byType(SheetGrid)) + const Offset(40, 36),
     );
     await tester.pumpAndSettle();
-    expect(find.text('A1'), findsOneWidget);
-    expect(find.text('item'), findsOneWidget);
+    Finder inSheet(String text) => find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(text),
+    );
+    expect(inSheet('A1'), findsOneWidget);
+    expect(inSheet('item'), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 import 'package:sheetviewer_core/sheetviewer_core.dart';
 
 import '../../core/tr.dart';
@@ -337,11 +338,6 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
   AppBar _titleBar() => AppBar(
     title: Text(widget.name, overflow: TextOverflow.ellipsis),
     actions: [
-      IconButton(
-        tooltip: tr(context, 'Search', '검색'),
-        icon: const Icon(Icons.search),
-        onPressed: () => setState(() => _searching = true),
-      ),
       PopupMenuButton<_Action>(
         onSelected: _onAction,
         itemBuilder: (context) => [
@@ -384,6 +380,72 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
     ],
   );
 
+  void _showDetails(CellRef cellRef) {
+    final layout = _layout;
+    if (layout == null) return;
+    showCellDetails(
+      context,
+      ref: cellRef,
+      cell: layout.sheet.cell(cellRef.row, cellRef.column),
+      dateSystem: _book.dateSystem,
+    );
+  }
+
+  Widget _sheetChips() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: SlGap.s),
+    child: Row(
+      children: [
+        for (var i = 0; i < _book.sheets.length; i++)
+          if (_showHidden || _visible(i) || i == _index)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: SlGap.xs),
+              child: ChoiceChip(
+                label: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 180),
+                  child: Text(
+                    _book.sheets[i].name,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                selected: i == _index,
+                onSelected: (_) => _show(i),
+              ),
+            ),
+      ],
+    ),
+  );
+
+  Widget _dock() {
+    final selected = _selected;
+    final text = selected == null
+        ? null
+        : _layout?.sheet
+              .cell(selected.row, selected.column)
+              ?.displayText(_book.dateSystem)
+              .replaceAll('\n', ' ');
+    final open = selected == null ? null : () => _showDetails(selected);
+    return ActionDock(
+      action: ActionDot(
+        icon: Icons.article_outlined,
+        tooltip: tr(context, 'Cell details', '셀 내용 보기'),
+        onPressed: open,
+      ),
+      title: selected == null
+          ? tr(context, 'Tap a cell', '셀을 누르세요')
+          : '$selected',
+      caption: text,
+      onTap: open,
+      trailing: _searching
+          ? null
+          : IconButton(
+              tooltip: tr(context, 'Search', '검색'),
+              icon: const Icon(Icons.search),
+              onPressed: () => setState(() => _searching = true),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final layout = _layout;
@@ -398,70 +460,36 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
       },
       child: Scaffold(
         appBar: _searching ? _searchBar() : _titleBar(),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              if (_busy) const LinearProgressIndicator(),
-              Expanded(
-                child: _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Text(
-                            errorText(context, _error!),
-                            textAlign: TextAlign.center,
-                          ),
+        bottomNavigationBar: _dock(),
+        body: Column(
+          children: [
+            if (_busy) const LinearProgressIndicator(),
+            _sheetChips(),
+            Expanded(
+              child: _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(SlGap.xl),
+                        child: Text(
+                          errorText(context, _error!),
+                          textAlign: TextAlign.center,
                         ),
-                      )
-                    : layout == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : SheetGrid(
-                        layout: layout,
-                        controller: _grid,
-                        dateSystem: _book.dateSystem,
-                        selected: _selected,
-                        onTapCell: (cellRef) {
-                          setState(() => _selected = cellRef);
-                          showCellDetails(
-                            context,
-                            ref: cellRef,
-                            cell: layout.sheet.cell(
-                              cellRef.row,
-                              cellRef.column,
-                            ),
-                            dateSystem: _book.dateSystem,
-                          );
-                        },
                       ),
-              ),
-              const Divider(height: 1),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < _book.sheets.length; i++)
-                      if (_showHidden || _visible(i) || i == _index)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: ChoiceChip(
-                            label: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 180),
-                              child: Text(
-                                _book.sheets[i].name,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            selected: i == _index,
-                            onSelected: (_) => _show(i),
-                          ),
-                        ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+                    )
+                  : layout == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : SheetGrid(
+                      layout: layout,
+                      controller: _grid,
+                      dateSystem: _book.dateSystem,
+                      selected: _selected,
+                      onTapCell: (cellRef) {
+                        setState(() => _selected = cellRef);
+                        _showDetails(cellRef);
+                      },
+                    ),
+            ),
+          ],
         ),
       ),
     );

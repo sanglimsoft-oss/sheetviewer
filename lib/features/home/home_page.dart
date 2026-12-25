@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 import 'package:sheetviewer_core/sheetviewer_core.dart';
 
 import '../../core/app_info.dart';
@@ -155,83 +156,79 @@ class _HomePageState extends ConsumerState<HomePage> {
               )
             : null,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _opening ? null : _pick,
-        icon: const Icon(Icons.folder_open),
-        label: Text(tr(context, 'Open file', '파일 열기')),
-      ),
       body: files == null
           ? const Center(child: CircularProgressIndicator())
           : files.isEmpty
-          ? _empty(context)
-          : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 96),
+          ? Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(SlGap.xl),
+                child: Text(
+                  tr(context, 'No recent files', '최근 파일이 없습니다'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          : GridView.builder(
+              padding: const EdgeInsets.all(SlGap.m),
+              gridDelegate: tileGrid(context, captions: true),
               itemCount: files.length,
               itemBuilder: (context, i) => _tile(context, files[i]),
             ),
-    );
-  }
-
-  Widget _empty(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(32, 32, 32, 96),
-        child: Column(
-          children: [
-            Icon(
-              Icons.table_chart_outlined,
-              size: 56,
-              color: theme.colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              tr(context, 'No recent files', '최근 파일이 없습니다'),
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tr(
-                context,
-                'Open .xlsx, .xlsm, .csv and .tsv files. Files stay on your '
-                    'device.',
-                '.xlsx, .xlsm, .csv, .tsv 파일을 엽니다. 파일은 기기 밖으로 나가지 않습니다.',
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+      bottomNavigationBar: ActionDock(
+        action: ActionDot(
+          icon: Icons.folder_open,
+          tooltip: tr(context, 'Open file', '파일 열기'),
+          onPressed: _opening ? null : _pick,
         ),
+        title: tr(context, 'Open file', '파일 열기'),
+        caption: '.xlsx · .xlsm · .csv · .tsv',
+        onTap: _opening ? null : _pick,
+        trailing: files == null || files.isEmpty
+            ? null
+            : IconButton(
+                tooltip: tr(context, 'Open last file', '이어 보기'),
+                icon: const Icon(Icons.history),
+                onPressed: _opening ? null : () => _openRecent(files.first),
+              ),
       ),
     );
   }
+
+  Future<void> _openRecent(RecentFile file) => _open(
+    FileRef(
+      token: file.token,
+      name: file.name,
+      persistent: file.persistent,
+      location: file.location,
+    ),
+  );
 
   Widget _tile(BuildContext context, RecentFile file) {
     final date = MaterialLocalizations.of(context)
-        .formatMediumDate(file.openedAt);
-    return ListTile(
-      leading: const Icon(Icons.table_chart_outlined),
-      title: Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        file.persistent
-            ? date
-            : '$date · ${tr(context, 'temporary access', '임시 접근')}',
-      ),
-      trailing: IconButton(
-        tooltip: tr(context, 'Remove from list', '목록에서 지우기'),
-        icon: const Icon(Icons.close),
-        onPressed: () => ref.read(recentProvider.notifier).remove(file.token),
-      ),
-      onTap: _opening
-          ? null
-          : () => _open(
-              FileRef(
-                token: file.token,
-                name: file.name,
-                persistent: file.persistent,
-                location: file.location,
-              ),
-            ),
+        .formatShortMonthDay(file.openedAt);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        SlTile(
+          icon: Icons.table_chart_outlined,
+          label: file.name,
+          caption: file.persistent
+              ? date
+              : '${tr(context, 'temporary access', '임시 접근')} · $date',
+          onTap: _opening ? null : () => _openRecent(file),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          child: IconButton(
+            tooltip: tr(context, 'Remove from list', '목록에서 지우기'),
+            icon: const Icon(Icons.close),
+            onPressed: () =>
+                ref.read(recentProvider.notifier).remove(file.token),
+          ),
+        ),
+      ],
     );
   }
 }
