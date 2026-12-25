@@ -13,7 +13,7 @@ No ads, no account, no network. Files stay on your device.
 - Opens `.xlsx`, `.xlsm`, `.csv` and `.tsv` from the system file picker or from
   "Open with" in mail, files and messaging apps
 - Sheet tabs, frozen header rows and columns, merged cells, basic cell formats
-- Pan, pinch zoom, column auto fit, search across all sheets
+- Pan, pinch zoom, column auto fit, search across all sheets, go to a cell by its reference
 - Tap a cell to read and copy its whole content
 - Recent files with the last sheet and position (file contents are not stored)
 - Export a sheet as CSV or PDF

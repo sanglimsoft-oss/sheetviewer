@@ -9,11 +9,21 @@ import '../../platform/files.dart';
 import 'cell_details.dart';
 import 'document.dart';
 import 'errors.dart';
+import 'goto_cell.dart';
 import 'grid_layout.dart';
 import 'pdf_layout.dart';
 import 'sheet_grid.dart';
 
-enum _Action { autoFit, freezeRow, freezeColumn, resetZoom, hidden, csv, pdf }
+enum _Action {
+  goTo,
+  autoFit,
+  freezeRow,
+  freezeColumn,
+  resetZoom,
+  hidden,
+  csv,
+  pdf,
+}
 
 class ViewerPage extends ConsumerStatefulWidget {
   const ViewerPage({
@@ -239,9 +249,28 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
     }
   }
 
+  Future<void> _askCell() async {
+    final layout = _layout;
+    if (layout == null || layout.rowCount == 0 || layout.columnCount == 0) {
+      return;
+    }
+    final index = _index;
+    final target = await askCellRef(
+      context,
+      rows: layout.rowCount,
+      columns: layout.columnCount,
+    );
+    // The sheet may have changed while the dialog was open.
+    if (target == null || !mounted || _index != index) return;
+    setState(() => _selected = target);
+    _grid.reveal(target);
+  }
+
   void _onAction(_Action action) {
     final layout = _layout;
     switch (action) {
+      case _Action.goTo:
+        _askCell();
       case _Action.autoFit:
         setState(() {
           _autoFit = !_autoFit;
@@ -341,6 +370,12 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
       PopupMenuButton<_Action>(
         onSelected: _onAction,
         itemBuilder: (context) => [
+          PopupMenuItem(
+            value: _Action.goTo,
+            enabled: _layout != null,
+            child: Text(tr(context, 'Go to cell', '셀로 이동')),
+          ),
+          const PopupMenuDivider(),
           CheckedPopupMenuItem(
             value: _Action.autoFit,
             checked: _autoFit,
