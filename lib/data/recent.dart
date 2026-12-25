@@ -12,6 +12,7 @@ class RecentFile {
     required this.name,
     required this.openedAt,
     this.persistent = true,
+    this.location,
     this.sheet = 0,
     this.row = 0,
     this.column = 0,
@@ -22,15 +23,21 @@ class RecentFile {
     name: json['name']! as String,
     openedAt: DateTime.fromMillisecondsSinceEpoch(json['openedAt']! as int),
     persistent: json['persistent'] as bool? ?? true,
-    sheet: json['sheet'] as int? ?? 0,
-    row: json['row'] as int? ?? 0,
-    column: json['column'] as int? ?? 0,
+    location: json['location'] as String?,
+    sheet: _index(json['sheet']),
+    row: _index(json['row']),
+    column: _index(json['column']),
   );
+
+  /// A stored position; damaged values fall back to the start.
+  static int _index(Object? value) =>
+      value is int && value >= 0 && value < 1 << 20 ? value : 0;
 
   final String token;
   final String name;
   final DateTime openedAt;
   final bool persistent;
+  final String? location;
   final int sheet;
   final int row;
   final int column;
@@ -41,6 +48,7 @@ class RecentFile {
         name: name,
         openedAt: openedAt,
         persistent: persistent,
+        location: location,
         sheet: sheet,
         row: row,
         column: column,
@@ -51,6 +59,7 @@ class RecentFile {
     'name': name,
     'openedAt': openedAt.millisecondsSinceEpoch,
     'persistent': persistent,
+    if (location != null) 'location': location,
     'sheet': sheet,
     'row': row,
     'column': column,
@@ -79,7 +88,11 @@ class FileRecentStore implements RecentStore {
 
   @override
   Future<void> save(String json) async {
-    await (await _file()).writeAsString(json, flush: true);
+    // Replace in one step so an interrupted write cannot damage the list.
+    final file = await _file();
+    final next = File('${file.path}.tmp');
+    await next.writeAsString(json, flush: true);
+    await next.rename(file.path);
   }
 }
 
@@ -98,10 +111,15 @@ class RecentNotifier extends AsyncNotifier<List<RecentFile>> {
     try {
       final text = await ref.watch(recentStoreProvider).load();
       if (text == null) return const [];
-      return [
-        for (final item in jsonDecode(text) as List<Object?>)
-          RecentFile.fromJson(item! as Map<String, Object?>),
-      ];
+      final files = <RecentFile>[];
+      for (final item in jsonDecode(text) as List<Object?>) {
+        try {
+          files.add(RecentFile.fromJson(item! as Map<String, Object?>));
+        } catch (_) {
+          // Skip a damaged entry and keep the others.
+        }
+      }
+      return files;
     } catch (_) {
       // A damaged or unreadable list must not block opening files.
       return const [];
@@ -117,13 +135,22 @@ class RecentNotifier extends AsyncNotifier<List<RecentFile>> {
         .catchError((Object _) {});
   }
 
-  Future<void> add(RecentFile file) async {
+  /// Puts [file] first and returns it with the position it was left at.
+  Future<RecentFile> add(RecentFile file) async {
     final files = await future;
-    final kept = [file, ...files.where((f) => f.token != file.token)];
-    for (final old in kept.skip(maxRecentFiles)) {
-      await _release(old.token);
+    bool same(RecentFile f) =>
+        f.token == file.token ||
+        (file.location != null && f.location == file.location);
+    final old = files.where(same).firstOrNull;
+    final entry = old == null
+        ? file
+        : file.at(sheet: old.sheet, row: old.row, column: old.column);
+    final kept = [entry, ...files.where((f) => !same(f))];
+    for (final extra in kept.skip(maxRecentFiles)) {
+      await _release(extra.token);
     }
     await _set(kept.take(maxRecentFiles).toList());
+    return entry;
   }
 
   /// Saves the reading position of a file that is in the list.

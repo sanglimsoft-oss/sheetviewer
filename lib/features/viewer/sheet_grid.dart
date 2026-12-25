@@ -12,13 +12,15 @@ const double maxZoom = 3;
 
 /// Scroll position and zoom of a [SheetGrid].
 class GridController extends ChangeNotifier {
-  GridController({CellRef initial = const CellRef(0, 0)}) : _pending = initial;
+  GridController({CellRef initial = const CellRef(0, 0)})
+    : topLeft = initial,
+      _pending = initial;
 
   Offset offset = Offset.zero;
   double zoom = 1;
 
   /// The first visible cell, for restoring the position later.
-  CellRef topLeft = const CellRef(0, 0);
+  CellRef topLeft;
 
   CellRef? _pending;
   CellRef? _reveal;

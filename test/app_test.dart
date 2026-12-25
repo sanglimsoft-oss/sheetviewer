@@ -170,6 +170,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('restores the position after a restart from a damaged list', (
+    tester,
+  ) async {
+    small(tester);
+    final rows = [for (var i = 0; i < 100; i++) 'r$i,$i'].join('\n');
+    final store = MemoryStore()
+      ..json =
+          '[5,{"token":"t","name":"sales.csv","openedAt":0,'
+          '"sheet":-3,"row":40,"column":-1}]';
+    await tester.pumpWidget(app(FakeBridge(rows), store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('sales.csv'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(store.json, contains('"sheet":0,"row":40,"column":0'));
+
+    // Picking the same file again keeps the position.
+    await tester.tap(find.text('Open file'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(store.json, contains('"row":40'));
+    expect(tester.takeException(), isNull);
+  });
+
   test('layout finds cells under frozen panes and merged areas', () {
     final layout = GridLayout(
       Sheet(

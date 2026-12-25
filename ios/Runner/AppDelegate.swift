@@ -82,6 +82,10 @@ final class FilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate,
       guard let name = args["name"] as? String,
         let data = args["bytes"] as? FlutterStandardTypedData
       else { return result(false) }
+      // Keep the state of a picker that is already open.
+      guard pending == nil else {
+        return result(FlutterError(code: "busy", message: nil, details: nil))
+      }
       let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
       do {
         try data.data.write(to: url, options: .atomic)
@@ -154,6 +158,7 @@ final class FilesPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate,
       return [
         "token": "bm:" + bookmark.base64EncodedString(),
         "name": url.lastPathComponent, "persistent": true,
+        "location": url.standardizedFileURL.path,
       ]
     }
     return ["token": "path:" + url.path, "name": url.lastPathComponent, "persistent": false]

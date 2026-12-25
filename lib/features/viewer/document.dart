@@ -30,6 +30,10 @@ Future<Workbook> openDocument(
     return await compute(_opener(bytes, name));
   } on SheetException catch (error) {
     if (error.kind != SheetError.unsupportedEncoding) rethrow;
+    // Zero bytes mean a binary file, which CP949 would turn into noise.
+    if (bytes.contains(0)) {
+      throw const SheetException(SheetError.unsupported, 'Binary file');
+    }
     final text = await bridge.decodeCp949(bytes);
     if (text == null) rethrow;
     return compute(_csvParser(text, name));
@@ -51,6 +55,12 @@ String baseName(String fileName) {
   final dot = fileName.lastIndexOf('.');
   return dot > 0 ? fileName.substring(0, dot) : fileName;
 }
+
+/// [name] as a file name: no reserved characters, and short enough for the
+/// 255 byte limit even in Korean.
+String exportName(String name) => String.fromCharCodes(
+  name.replaceAll(RegExp(r'[/\\:*?"<>|]'), '_').runes.take(60),
+);
 
 Future<LoadedSheet> loadSheet(Compute compute, Workbook book, int index) =>
     compute(_sheetLoader(book, index));

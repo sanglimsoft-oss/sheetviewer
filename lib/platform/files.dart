@@ -7,12 +7,14 @@ class FileRef {
     required this.token,
     required this.name,
     this.persistent = true,
+    this.location,
   });
 
   factory FileRef.fromMap(Map<Object?, Object?> map) => FileRef(
     token: map['token']! as String,
     name: map['name']! as String,
     persistent: map['persistent'] as bool? ?? true,
+    location: map['location'] as String?,
   );
 
   /// Android content URI or iOS bookmark.
@@ -21,6 +23,9 @@ class FileRef {
 
   /// Whether the token can still be read after the app restarts.
   final bool persistent;
+
+  /// Identifies the same file when two tokens differ, as iOS bookmarks can.
+  final String? location;
 }
 
 /// System file pickers, "open with" requests and native helpers.

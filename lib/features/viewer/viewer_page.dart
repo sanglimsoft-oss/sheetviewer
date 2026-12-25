@@ -145,7 +145,12 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
 
   Future<void> _search(String query) async {
     final run = ++_searchRun;
-    if (query.isEmpty) return setState(() => _hits = null);
+    if (query.isEmpty) {
+      return setState(() {
+        _busy = false;
+        _hits = null;
+      });
+    }
     setState(() => _busy = true);
     try {
       final hits = await search(
@@ -172,7 +177,8 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
     final target = _hits![hit];
     setState(() => _hit = hit);
     if (target.sheetIndex != _index) await _show(target.sheetIndex);
-    if (!mounted) return;
+    // Another tab may have been chosen while the sheet was loading.
+    if (!mounted || _index != target.sheetIndex) return;
     setState(() => _selected = target.ref);
     _grid.reveal(target.ref);
   }
@@ -195,10 +201,7 @@ class _ViewerPageState extends ConsumerState<ViewerPage> {
     final suffix = _book.sheets.length > 1
         ? '-${_book.sheets[_index].name}'
         : '';
-    final name = '${baseName(widget.name)}$suffix'.replaceAll(
-      RegExp(r'[/\\:*?"<>|]'),
-      '_',
-    );
+    final name = exportName('${baseName(widget.name)}$suffix');
     setState(() => _busy = true);
     try {
       var truncated = false;

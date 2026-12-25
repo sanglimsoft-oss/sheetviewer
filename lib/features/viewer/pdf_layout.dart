@@ -37,7 +37,9 @@ Map<String, Object?> layoutPdf(GridLayout layout, DateSystem dateSystem) {
   final rowParts = split(layout.rowStarts, rows, height / scale);
   final columnParts = split(layout.columnStarts, columns, width / scale);
   final pages = <List<Object?>>[];
-  var truncated = rowParts.isNotEmpty && rowParts.last.$2 < rows;
+  var truncated =
+      (rowParts.isNotEmpty && rowParts.last.$2 < rows) ||
+      (columnParts.isNotEmpty && columnParts.last.$2 < columns);
   for (final (top, bottom) in rowParts) {
     for (final (left, right) in columnParts) {
       if (pages.length == maxPdfPages) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sheetviewer_core/sheetviewer_core.dart';
 
 import '../../core/app_info.dart';
 import '../../core/tr.dart';
@@ -37,6 +38,9 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _openIncoming() async {
+    // While another file loads, leave the new one with the platform; [_open]
+    // asks again when it is done.
+    if (!mounted || _opening) return;
     final FileRef? file;
     try {
       file = await _bridge.takeIncoming();
@@ -60,51 +64,58 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  Future<void> _open(FileRef file, {RecentFile? recent}) async {
+  Future<void> _open(FileRef file) async {
     if (_opening) return;
     setState(() => _opening = true);
+    final Workbook book;
+    final RecentFile entry;
     try {
       final bytes = await _bridge.read(file.token);
-      final book = await openDocument(
+      book = await openDocument(
         ref.read(computeProvider),
         _bridge,
         bytes,
         file.name,
       );
       if (!mounted) return;
-      final entry = RecentFile(
-        token: file.token,
-        name: file.name,
-        openedAt: DateTime.now(),
-        persistent: file.persistent,
-        sheet: recent?.sheet ?? 0,
-        row: recent?.row ?? 0,
-        column: recent?.column ?? 0,
-      );
-      await ref.read(recentProvider.notifier).add(entry);
-      if (!mounted) return;
-      setState(() => _opening = false);
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ViewerPage(
-            book: book,
-            name: file.name,
-            token: file.token,
-            sheet: entry.sheet,
-            row: entry.row,
-            column: entry.column,
-          ),
-        ),
-      );
+      entry = await ref
+          .read(recentProvider.notifier)
+          .add(
+            RecentFile(
+              token: file.token,
+              name: file.name,
+              openedAt: DateTime.now(),
+              persistent: file.persistent,
+              location: file.location,
+            ),
+          );
     } catch (error) {
       if (!mounted) return;
       setState(() => _opening = false);
       final gone = error is PlatformException && error.code == 'gone';
       if (gone) await ref.read(recentProvider.notifier).remove(file.token);
       if (mounted) await _showError(error, name: file.name);
-    } finally {
-      if (mounted && _opening) setState(() => _opening = false);
+      await _openIncoming();
+      return;
     }
+    if (!mounted) return;
+    // Cleared here and not after the viewer closes, so that a file opened from
+    // another app in the meantime keeps its own progress state.
+    setState(() => _opening = false);
+    final closed = Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ViewerPage(
+          book: book,
+          name: file.name,
+          token: file.token,
+          sheet: entry.sheet,
+          row: entry.row,
+          column: entry.column,
+        ),
+      ),
+    );
+    await _openIncoming();
+    await closed;
   }
 
   Future<void> _showError(Object error, {String? name}) => showDialog<void>(
@@ -218,8 +229,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                 token: file.token,
                 name: file.name,
                 persistent: file.persistent,
+                location: file.location,
               ),
-              recent: file,
             ),
     );
   }
