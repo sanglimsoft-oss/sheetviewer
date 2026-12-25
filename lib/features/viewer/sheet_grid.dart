@@ -80,6 +80,7 @@ class _SheetGridState extends State<SheetGrid>
   Offset _flingStart = Offset.zero;
   Offset _flingDirection = Offset.zero;
   double _startZoom = 1;
+  final _texts = CellTextCache();
   Size _size = Size.zero;
 
   GridController get _controller => widget.controller;
@@ -88,6 +89,7 @@ class _SheetGridState extends State<SheetGrid>
   @override
   void dispose() {
     _fling.dispose();
+    _texts.dispose();
     super.dispose();
   }
 
@@ -181,11 +183,13 @@ class _SheetGridState extends State<SheetGrid>
                     offset: _controller.offset,
                     zoom: _controller.zoom,
                     dateSystem: widget.dateSystem,
+                    texts: _texts,
                     selected: widget.selected,
                     colors: Theme.of(context).colorScheme,
-                    fontFamily: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.fontFamily,
+                    fontFamily: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.fontFamily,
                   ),
                 );
               },
@@ -199,6 +203,56 @@ class _SheetGridState extends State<SheetGrid>
 
 typedef _Span = ({int first, int last});
 
+typedef _TextKey = ({
+  String text,
+  double width,
+  int maxLines,
+  Color color,
+  bool bold,
+  bool italic,
+  TextAlign align,
+  String? fontFamily,
+  bool number,
+});
+
+/// Keeps laid out cell texts, so that scrolling does not lay them out again.
+///
+/// Entries are keyed by everything that changes the layout, so they never
+/// go stale when the sheet or the theme changes.
+class CellTextCache {
+  CellTextCache({this.capacity = 4000}) {
+    PaintingBinding.instance.systemFonts.addListener(clear);
+  }
+
+  final int capacity;
+  final _painters = <_TextKey, TextPainter>{};
+
+  int get length => _painters.length;
+
+  TextPainter _get(_TextKey key, TextPainter Function() create) {
+    var painter = _painters.remove(key);
+    if (painter == null) {
+      painter = create();
+      if (_painters.length >= capacity) {
+        _painters.remove(_painters.keys.first)!.dispose();
+      }
+    }
+    return _painters[key] = painter;
+  }
+
+  void clear() {
+    for (final painter in _painters.values) {
+      painter.dispose();
+    }
+    _painters.clear();
+  }
+
+  void dispose() {
+    PaintingBinding.instance.systemFonts.removeListener(clear);
+    clear();
+  }
+}
+
 class GridPainter extends CustomPainter {
   GridPainter({
     required this.layout,
@@ -206,6 +260,7 @@ class GridPainter extends CustomPainter {
     required this.zoom,
     required this.dateSystem,
     required this.colors,
+    required this.texts,
     this.fontFamily,
     this.selected,
   });
@@ -215,6 +270,7 @@ class GridPainter extends CustomPainter {
   final double zoom;
   final DateSystem dateSystem;
   final ColorScheme colors;
+  final CellTextCache texts;
 
   /// The app's font, so that cells read like the rest of the screen.
   final String? fontFamily;
@@ -367,30 +423,50 @@ class GridPainter extends CustomPainter {
     final width = rect.width - 8;
     if (width <= 0) return;
     final multiline = style.wrap;
-    TextPainter build(String value) => TextPainter(
-      text: TextSpan(
-        text: value,
-        style: TextStyle(
-          color: color,
-          fontFamily: fontFamily,
-          fontSize: 13,
-          height: 1.25,
-          fontWeight: style.bold ? FontWeight.w700 : FontWeight.w400,
-          fontStyle: style.italic ? FontStyle.italic : FontStyle.normal,
-        ),
+    final number = cell.type == CellType.number;
+    final maxLines = multiline
+        ? ((rect.height - 4) / 16).floor().clamp(1, 20)
+        : 1;
+    final painter = texts._get(
+      (
+        text: text,
+        width: width,
+        maxLines: maxLines,
+        color: color,
+        bold: style.bold,
+        italic: style.italic,
+        align: align,
+        fontFamily: fontFamily,
+        number: number,
       ),
-      textAlign: align,
-      textDirection: TextDirection.ltr,
-      maxLines: multiline ? ((rect.height - 4) / 16).floor().clamp(1, 20) : 1,
-      ellipsis: '…',
+      () {
+        TextPainter build(String value) => TextPainter(
+          text: TextSpan(
+            text: value,
+            style: TextStyle(
+              color: color,
+              fontFamily: fontFamily,
+              fontSize: 13,
+              height: 1.25,
+              fontWeight: style.bold ? FontWeight.w700 : FontWeight.w400,
+              fontStyle: style.italic ? FontStyle.italic : FontStyle.normal,
+            ),
+          ),
+          textAlign: align,
+          textDirection: TextDirection.ltr,
+          maxLines: maxLines,
+          ellipsis: '…',
+        );
+        var painter = build(multiline ? text : text.replaceAll('\n', ' '));
+        painter.layout(minWidth: width, maxWidth: width);
+        // A cut off number would read as another number.
+        if (number && painter.didExceedMaxLines) {
+          painter.dispose();
+          painter = build('###')..layout(minWidth: width, maxWidth: width);
+        }
+        return painter;
+      },
     );
-    var painter = build(multiline ? text : text.replaceAll('\n', ' '));
-    painter.layout(minWidth: width, maxWidth: width);
-    // A cut off number would read as another number.
-    if (cell.type == CellType.number && painter.didExceedMaxLines) {
-      painter.dispose();
-      painter = build('###')..layout(minWidth: width, maxWidth: width);
-    }
     final dy = switch (style.vertical) {
       VerticalAlignment.top => 2.0,
       VerticalAlignment.center => (rect.height - painter.height) / 2,
@@ -401,7 +477,6 @@ class GridPainter extends CustomPainter {
       ..clipRect(rect);
     painter.paint(canvas, Offset(rect.left + 4, rect.top + dy));
     canvas.restore();
-    painter.dispose();
   }
 
   void _paintHeaders(Canvas canvas, Size view, int rows, int columns) {
