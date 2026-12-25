@@ -4,6 +4,10 @@ Open-source spreadsheet file viewer by SanglimSoft for iOS and Android. 한국�
 
 No ads, no account, no network. Files stay on your device.
 
+| Recent files | Sheet | Cell |
+|---|---|---|
+| <img src="docs/home.png" width="240" alt="Recently opened files"> | <img src="docs/sheet.png" width="240" alt="A workbook with sheet tabs and a frozen header"> | <img src="docs/cell.png" width="240" alt="Reading and copying one cell"> |
+
 ## Features
 
 - Opens `.xlsx`, `.xlsm`, `.csv` and `.tsv` from the system file picker or from

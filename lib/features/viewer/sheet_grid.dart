@@ -183,6 +183,9 @@ class _SheetGridState extends State<SheetGrid>
                     dateSystem: widget.dateSystem,
                     selected: widget.selected,
                     colors: Theme.of(context).colorScheme,
+                    fontFamily: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.fontFamily,
                   ),
                 );
               },
@@ -203,6 +206,7 @@ class GridPainter extends CustomPainter {
     required this.zoom,
     required this.dateSystem,
     required this.colors,
+    this.fontFamily,
     this.selected,
   });
 
@@ -211,6 +215,9 @@ class GridPainter extends CustomPainter {
   final double zoom;
   final DateSystem dateSystem;
   final ColorScheme colors;
+
+  /// The app's font, so that cells read like the rest of the screen.
+  final String? fontFamily;
   final CellRef? selected;
 
   @override
@@ -365,6 +372,7 @@ class GridPainter extends CustomPainter {
         text: value,
         style: TextStyle(
           color: color,
+          fontFamily: fontFamily,
           fontSize: 13,
           height: 1.25,
           fontWeight: style.bold ? FontWeight.w700 : FontWeight.w400,
@@ -410,7 +418,11 @@ class GridPainter extends CustomPainter {
       final painter = TextPainter(
         text: TextSpan(
           text: text,
-          style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
+          style: TextStyle(
+            color: colors.onSurfaceVariant,
+            fontFamily: fontFamily,
+            fontSize: 11,
+          ),
         ),
         textDirection: TextDirection.ltr,
         maxLines: 1,
@@ -503,7 +515,8 @@ class GridPainter extends CustomPainter {
       old.offset != offset ||
       old.zoom != zoom ||
       old.selected != selected ||
-      old.colors != colors;
+      old.colors != colors ||
+      old.fontFamily != fontFamily;
 }
 
 extension on Rect {
