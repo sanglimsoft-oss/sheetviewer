@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:sanglimsoft_design/sanglimsoft_design.dart';
 
 import 'features/home/home_page.dart';
 
 class App extends StatelessWidget {
   const App({super.key});
-
-  static const _seed = Color(0xFF3E5C76);
 
   @override
   Widget build(BuildContext context) {
@@ -14,8 +13,8 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       supportedLocales: const [Locale('en'), Locale('ko')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(colorSchemeSeed: _seed),
-      darkTheme: ThemeData(colorSchemeSeed: _seed, brightness: Brightness.dark),
+      theme: sanglimTheme(Brightness.light),
+      darkTheme: sanglimTheme(Brightness.dark),
       home: const HomePage(),
     );
   }
